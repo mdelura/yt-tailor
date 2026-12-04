@@ -106,18 +106,28 @@ export function needsDetails(
 
 // ---------- API calls ----------
 
+/**
+ * All subscribed channels, once each, sorted by title.
+ * No `order` is sent: paging with order=alphabetical makes the API repeat some channels across
+ * pages and leave others out, so the default order is fetched, de-duplicated and sorted here.
+ */
 export async function fetchSubscriptions(): Promise<Channel[]> {
   const items = await ytAll<any>('subscriptions', {
     part: 'snippet',
     mine: 'true',
     maxResults: 50,
-    order: 'alphabetical',
   });
-  return items.map((it) => ({
-    id: it.snippet.resourceId.channelId as string,
-    title: it.snippet.title as string,
-    thumb: (it.snippet.thumbnails?.default?.url as string) ?? '',
-  }));
+  const byId = new Map<string, Channel>();
+  for (const it of items) {
+    const id = it.snippet.resourceId.channelId as string;
+    if (byId.has(id)) continue;
+    byId.set(id, {
+      id,
+      title: it.snippet.title as string,
+      thumb: (it.snippet.thumbnails?.default?.url as string) ?? '',
+    });
+  }
+  return [...byId.values()].sort((a, b) => a.title.localeCompare(b.title));
 }
 
 /**

@@ -27,7 +27,28 @@ vi.mock('./client', () => ({
   }),
 }));
 
-const { fetchChannelVideos } = await import('./feed');
+const { fetchChannelVideos, fetchSubscriptions } = await import('./feed');
+const { ytAll } = await import('./client');
+
+const sub = (id: string, title: string) => ({
+  snippet: { resourceId: { channelId: id }, title, thumbnails: { default: { url: `${id}.jpg` } } },
+});
+
+describe('fetchSubscriptions', () => {
+  it('does not ask for alphabetical order, which pages unreliably', async () => {
+    vi.mocked(ytAll).mockResolvedValueOnce([]);
+    await fetchSubscriptions();
+    expect(vi.mocked(ytAll).mock.lastCall?.[1]).not.toHaveProperty('order');
+  });
+
+  it('keeps each channel once and sorts by title', async () => {
+    // Overlapping pages: UCb comes back on both.
+    vi.mocked(ytAll).mockResolvedValueOnce([sub('UCc', 'charlie'), sub('UCb', 'Bravo'), sub('UCb', 'Bravo'), sub('UCa', 'alpha')]);
+    const chans = await fetchSubscriptions();
+    expect(chans.map((c) => c.id)).toEqual(['UCa', 'UCb', 'UCc']);
+    expect(chans[0]).toEqual({ id: 'UCa', title: 'alpha', thumb: 'UCa.jpg' });
+  });
+});
 
 const channel = (id: string): Channel => ({ id, title: id, thumb: '' });
 const channels = ['UCa', 'UCb', 'UCc', 'UCd', 'UCe', 'UCf', 'UCg'].map(channel);

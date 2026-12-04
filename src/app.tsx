@@ -34,6 +34,9 @@ import { Settings } from './ui/Settings';
 
 const FEED_TTL = 30 * 60_000;
 const SUBS_TTL = 24 * 60 * 60_000;
+// Bumped when lists saved by older versions must not be reused: v2 drops the alphabetical
+// download, which repeated some channels and left others out.
+const SUBS_KEY = 'subs-v2';
 const PLAYLISTS_TTL = 60 * 60_000;
 const SYNC_DEBOUNCE = 2000;
 const SYNC_ON_FOCUS_AFTER = 60_000;
@@ -236,10 +239,10 @@ export function App() {
     setProgress('Loading subscriptions…');
     try {
       let chans = live.current.channels;
-      const subs = await cacheGet<Channel[]>('subs');
+      const subs = await cacheGet<Channel[]>(SUBS_KEY);
       if (force || !subs || Date.now() - subs.at > SUBS_TTL || chans.length === 0) {
         chans = await fetchSubscriptions();
-        await cacheSet('subs', chans);
+        await cacheSet(SUBS_KEY, chans);
         setChannels(chans);
       }
 
@@ -279,7 +282,7 @@ export function App() {
   useEffect(() => {
     (async () => {
       if (IS_DEMO) return refresh();
-      const [subs, feed] = await Promise.all([cacheGet<Channel[]>('subs'), cacheGet<Video[]>('feed')]);
+      const [subs, feed] = await Promise.all([cacheGet<Channel[]>(SUBS_KEY), cacheGet<Video[]>('feed')]);
       if (subs) {
         setChannels(subs.value);
         live.current.channels = subs.value;
@@ -292,7 +295,7 @@ export function App() {
       }
       // Settings first, so a refresh on this device uses favourites and rules from the other one.
       await syncNow();
-      if (getToken() && (!feed || Date.now() - feed.at > FEED_TTL)) refresh();
+      if (getToken() && (!subs || !feed || Date.now() - feed.at > FEED_TTL)) refresh();
     })();
 
     // Coming back to a tab that sat open: pick up changes made elsewhere.
