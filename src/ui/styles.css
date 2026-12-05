@@ -167,6 +167,7 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: 
   transition: background-color 0.12s, transform 0.08s;
 }
 .later svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.later svg text { fill: currentColor; stroke: none; font-size: 16px; font-weight: 600; }
 .card:hover .later, .later:focus-within, .later.active { opacity: 1; }
 @media (hover: none) { .later { opacity: 1; } }
 .later button:disabled { opacity: 1; cursor: default; }
