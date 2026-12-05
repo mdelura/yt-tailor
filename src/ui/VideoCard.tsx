@@ -32,18 +32,13 @@ function hue(id: string): number {
   return h;
 }
 
-/** Clock for Watch Later, list lines for the second playlist; the arrow says top or bottom. */
-const ICON: Record<Slot, string> = {
-  later: 'M19.5 10.5A8 8 0 1 0 12 20M11 8v4.5l2.5 1.5',
-  secondary: 'M3 5h12M3 10h12M3 15h7',
-};
-
 export function VideoCard(props: Props) {
   const { video: v, compact, onAdd, laterTitle, laterState, secondaryTitle, secondaryState, onLater } = props;
   const badge =
     v.live === 'live' ? 'LIVE' : v.live === 'upcoming' ? 'Upcoming' : fmtDuration(v.durationSec);
 
-  // One column per playlist, bottom button above top, as before.
+  // One column per playlist, bottom button above top, as before. Each button shows the playlist's
+  // first letter, and the arrow says top or bottom.
   const column = (slot: Slot, name: string, state: LaterState | undefined) => (
     <div class="later-col" role="group" aria-label={`Save to ${name}`}>
       {(['bottom', 'top'] as const).map((where) => {
@@ -61,7 +56,9 @@ export function VideoCard(props: Props) {
             onClick={() => onLater(v, where, slot)}
           >
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-              <path d={ICON[slot]} />
+              <text x="8.5" y="15.5" text-anchor="middle">
+                {name.charAt(0).toUpperCase()}
+              </text>
               <path d={where === 'top' ? 'M19 22v-7M16 17.5l3-3 3 3' : 'M19 13v7M16 17.5l3 3 3-3'} />
             </svg>
           </button>
