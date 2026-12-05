@@ -42,11 +42,11 @@ export function PlaylistMenu({ video, playlists, playlistUsed, forLater, onPick,
                   <small>{p.count} videos{p.id === lastPlaylist ? ' · last used' : ''}</small>
                 </span>
                 <span class="where">
-                  <button onClick={() => onPick(p, 'top')}>
-                    ↑ Top
-                  </button>
                   <button onClick={() => onPick(p, 'bottom')}>
                     ↓ Bottom
+                  </button>
+                  <button onClick={() => onPick(p, 'top')}>
+                    ↑ Top
                   </button>
                 </span>
               </li>
