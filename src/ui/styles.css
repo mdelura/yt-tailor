@@ -94,6 +94,15 @@ button.link { display: inline; height: auto; border: 0; background: none; paddin
 
 /* Sections */
 h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 28px 0 12px; }
+/* The whole heading is the fold button, styled to look like the plain heading it replaces. */
+.section-toggle {
+  height: auto; padding: 2px 4px 2px 0; gap: 4px;
+  background: none; border: 0;
+  font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit;
+}
+.section-toggle:hover:not(:disabled) { color: var(--text); }
+.section-toggle .chevron { transition: transform 0.15s; }
+.section-toggle[aria-expanded='false'] .chevron { transform: rotate(-90deg); }
 .group { margin-bottom: 22px; }
 .group h3 { display: flex; align-items: center; gap: 8px; font-size: 15px; margin: 0 0 10px; }
 .group h3 img { width: 24px; height: 24px; border-radius: 50%; }
