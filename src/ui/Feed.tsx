@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type { FavouriteGroup } from '../api/feed';
-import type { Video } from '../types';
+import { byDate, type FavouriteGroup } from '../api/feed';
+import type { FavouritesLayout, Video } from '../types';
 import { VideoCard, type LaterState, type Slot } from './VideoCard';
 
 const PAGE = 48;
@@ -49,6 +49,7 @@ function SectionHeading({ id, title, open, onToggle }: { id: SectionId; title: s
 
 interface Props {
   groups: FavouriteGroup[];
+  layout: FavouritesLayout;
   videos: Video[];
   onAdd: (v: Video) => void;
   laterTitle?: string;
@@ -58,7 +59,7 @@ interface Props {
   onOpenSettings: () => void;
 }
 
-export function Feed({ groups, videos: all, onAdd, laterTitle, secondaryTitle, quick, onLater, onOpenSettings }: Props) {
+export function Feed({ groups, layout, videos: all, onAdd, laterTitle, secondaryTitle, quick, onLater, onOpenSettings }: Props) {
   // Videos already shown in Favourites above; older ones from those channels stay here.
   const shown = new Set(groups.flatMap((g) => g.videos.map((v) => v.id)));
   const videos = all.filter((v) => !shown.has(v.id));
@@ -100,6 +101,12 @@ export function Feed({ groups, videos: all, onAdd, laterTitle, secondaryTitle, q
                 Pick favourite channels
               </button>
             </p>
+          ) : layout === 'date' ? (
+            <div class="grid">
+              {byDate(groups).map((v) => (
+                <VideoCard key={v.id} video={v} onAdd={onAdd} {...laterProps(v)} />
+              ))}
+            </div>
           ) : (
             groups.map((g) => (
               <div class="group" key={g.channel.id}>

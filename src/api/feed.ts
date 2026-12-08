@@ -61,6 +61,11 @@ export function favouriteGroups(
     .sort((a, b) => Date.parse(b.videos[0].date) - Date.parse(a.videos[0].date));
 }
 
+/** The groups' videos in one list, newest first, for the single-list Favourites layout. */
+export function byDate(groups: FavouriteGroup[]): Video[] {
+  return groups.flatMap((g) => g.videos).sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+}
+
 /** Runs `fn` over `items` with at most `limit` in flight. */
 export async function mapPool<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const out = new Array<R>(items.length);

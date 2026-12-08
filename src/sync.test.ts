@@ -19,6 +19,7 @@ const rule = (id: string, extra: Partial<Rule> = {}): Rule => ({
 const settings = (extra: Partial<Settings> = {}): Settings => ({
   favourites: [],
   perChannel: 3,
+  favouritesLayout: 'channels',
   playlistUsed: {},
   rules: [],
   updatedAt: 0,

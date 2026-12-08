@@ -512,6 +512,7 @@ export function App() {
 
       <Feed
         groups={groups}
+        layout={settings.favouritesLayout}
         videos={videos}
         onAdd={(v) => openAdd(v)}
         laterTitle={settings.watchLater?.title}

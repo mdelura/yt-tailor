@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Channel, Video } from '../types';
-import { chunk, favouriteGroups, keepSubscribed, mapPool, mergeVideos, needsDetails, parseDuration } from './feed';
+import { byDate, chunk, favouriteGroups, keepSubscribed, mapPool, mergeVideos, needsDetails, parseDuration } from './feed';
 import { byRecentUse, insertBody } from './playlists';
 import { addQuota, getQuota, pacificDay } from './quota';
 import { parseSettings } from '../store/settings';
@@ -81,6 +81,10 @@ describe('favouriteGroups', () => {
   it('skips favourites with no videos or no longer subscribed', () => {
     expect(favouriteGroups(videos, channels, ['D', 'gone'], 3)).toEqual([]);
   });
+  it('mixes the groups into one list, newest first, keeping the per-channel limit', () => {
+    const groups = favouriteGroups(videos, channels, ['A', 'B', 'C'], 3);
+    expect(byDate(groups).map((v) => v.id)).toEqual(['c1', 'b1', 'a1', 'a2', 'a3', 'b2']);
+  });
 });
 
 describe('needsDetails', () => {
@@ -149,7 +153,7 @@ describe('quota', () => {
 
 describe('parseSettings', () => {
   it('falls back to defaults on bad input', () => {
-    const defaults = { favourites: [], perChannel: 3, playlistUsed: {}, rules: [], updatedAt: 0 };
+    const defaults = { favourites: [], perChannel: 3, favouritesLayout: 'channels', playlistUsed: {}, rules: [], updatedAt: 0 };
     expect(parseSettings(null)).toEqual(defaults);
     expect(parseSettings('{bad')).toEqual(defaults);
   });
@@ -157,7 +161,11 @@ describe('parseSettings', () => {
     const s = parseSettings(
       JSON.stringify({ favourites: ['a', 'a', 5], perChannel: 99, playlistUsed: { PL: 7, bad: 'x', neg: -1 } }),
     );
-    expect(s).toEqual({ favourites: ['a'], perChannel: 10, playlistUsed: { PL: 7 }, rules: [], updatedAt: 0 });
+    expect(s).toEqual({ favourites: ['a'], perChannel: 10, favouritesLayout: 'channels', playlistUsed: { PL: 7 }, rules: [], updatedAt: 0 });
+  });
+  it('keeps a valid favourites layout and defaults anything else to rows', () => {
+    expect(parseSettings(JSON.stringify({ favouritesLayout: 'date' })).favouritesLayout).toBe('date');
+    expect(parseSettings(JSON.stringify({ favouritesLayout: 'grid' })).favouritesLayout).toBe('channels');
   });
   it('carries over the last used playlist from older settings', () => {
     expect(parseSettings(JSON.stringify({ lastPlaylist: 'PL' })).playlistUsed).toEqual({ PL: 1 });

@@ -1,6 +1,6 @@
 # YTailor
 
-A distraction-free YouTube subscriptions page: the last *N* videos from your favourite channels on top, then every recent video from your subscriptions. Shorts are hidden, live streams are kept. Each video has a **+** button to add it to the top or bottom of one of your playlists, and two clock icons on its thumbnail that save it to the top or bottom of your Watch Later playlist in one tap.
+A distraction-free YouTube subscriptions page: the last *N* videos from your favourite channels on top (a row per channel, or mixed into one list newest first: **Settings → Favourites → Favourites layout**), then every recent video from your subscriptions. Shorts are hidden, live streams are kept. Each video has a **+** button to add it to the top or bottom of one of your playlists, and two clock icons on its thumbnail that save it to the top or bottom of your Watch Later playlist in one tap.
 
 Static site, no backend. It uses the official YouTube Data API with your own Google sign-in.
 
@@ -60,7 +60,7 @@ Favourites and rules sync between devices automatically (see *Settings sync* bel
 
 ## Settings sync
 
-Favourites, rules and the per-channel count are saved to a hidden app-data folder in your Google Drive, so PC and phone share them. The app cannot see any of your other Drive files, and the file does not appear in your Drive.
+Favourites, rules, the per-channel count and the Favourites layout are saved to a hidden app-data folder in your Google Drive, so PC and phone share them. The app cannot see any of your other Drive files, and the file does not appear in your Drive.
 
 - Sync runs at start-up, after sign-in, a couple of seconds after any change, and when you return to an open tab. **Settings** shows the status and a *Sync now* link.
 - The most recently changed copy wins as a whole. Videos a rule already handled are merged from both sides, so nothing is added twice.

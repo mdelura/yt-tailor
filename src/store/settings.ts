@@ -1,7 +1,7 @@
 import type { Rule, Settings, WatchLater } from '../types';
 
 const KEY = 'tailor.settings';
-export const DEFAULTS: Settings = { favourites: [], perChannel: 3, playlistUsed: {}, rules: [], updatedAt: 0 };
+export const DEFAULTS: Settings = { favourites: [], perChannel: 3, favouritesLayout: 'channels', playlistUsed: {}, rules: [], updatedAt: 0 };
 const PLAYLIST_USED_CAP = 100;
 
 /** Most recent first and capped, so deleted playlists age out and equal copies serialise the same. */
@@ -60,6 +60,8 @@ export function parseSettings(json: string | null): Settings {
     return {
       favourites: strings(v.favourites),
       perChannel: Number.isFinite(n) ? Math.min(10, Math.max(1, n)) : DEFAULTS.perChannel,
+      // Settings saved before the layout choice existed keep the per-channel rows.
+      favouritesLayout: v.favouritesLayout === 'date' ? 'date' : 'channels',
       playlistUsed: parsePlaylistUsed(v),
       watchLater: parseWatchLater(v.watchLater),
       secondary: parseWatchLater(v.secondary),

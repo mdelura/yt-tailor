@@ -49,9 +49,13 @@ export interface WatchLater {
   title: string;
 }
 
+export type FavouritesLayout = 'channels' | 'date';
+
 export interface Settings {
   favourites: string[];
   perChannel: number;
+  /** How the Favourites section is laid out: a row per channel, or one list newest first. */
+  favouritesLayout: FavouritesLayout;
   /** Playlist id → when it was last opened or added to from YTailor (ms). Orders the playlist menus. */
   playlistUsed: Record<string, number>;
   /** YouTube's own Watch Later is closed to third-party apps, so one normal playlist stands in for it. */

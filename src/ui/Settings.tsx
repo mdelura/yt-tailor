@@ -146,6 +146,21 @@ function Favourites({ settings, channels, playlists, onChange, onNeedPlaylists }
       </label>
 
       <div class="field">
+        <span>Favourites layout</span>
+        <select
+          class="wl"
+          aria-label="Favourites layout"
+          value={settings.favouritesLayout}
+          onChange={(e) =>
+            onChange({ ...settings, favouritesLayout: (e.target as HTMLSelectElement).value === 'date' ? 'date' : 'channels' })
+          }
+        >
+          <option value="channels">A row per channel</option>
+          <option value="date">One list, newest first</option>
+        </select>
+      </div>
+
+      <div class="field">
         <span>
           Watch Later playlist <small>(clock icons)</small>
         </span>
