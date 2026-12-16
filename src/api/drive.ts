@@ -1,9 +1,8 @@
-// One JSON file in the user's Drive. It is a normal, visible file so the Apps Script that runs
-// rules on a schedule (src/script) can use it too; the app itself can only see files it created.
+// One JSON file in the user's hidden Drive app-data folder. Only this app can see it.
 import { clearToken, getToken } from '../auth';
-import { SETTINGS_FILE } from '../store/settings';
 import { AuthError } from './client';
 
+const FILE_NAME = 'ytailor-settings.json';
 const FILES = 'https://www.googleapis.com/drive/v3/files';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
 
@@ -41,7 +40,8 @@ export interface Remote {
 
 export async function readRemote(): Promise<Remote> {
   const q = new URLSearchParams({
-    q: `name = '${SETTINGS_FILE}' and trashed = false`,
+    spaces: 'appDataFolder',
+    q: `name = '${FILE_NAME}'`,
     orderBy: 'modifiedTime desc',
     fields: 'files(id)',
     pageSize: '1',
@@ -64,7 +64,7 @@ export async function writeRemote(id: string | null, json: string): Promise<stri
     return id;
   }
   const boundary = 'ytailor-' + Math.random().toString(36).slice(2);
-  const meta = JSON.stringify({ name: SETTINGS_FILE });
+  const meta = JSON.stringify({ name: FILE_NAME, parents: ['appDataFolder'] });
   const body =
     `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n` +
     `--${boundary}\r\nContent-Type: application/json\r\n\r\n${json}\r\n--${boundary}--`;

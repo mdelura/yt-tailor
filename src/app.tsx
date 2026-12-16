@@ -135,7 +135,7 @@ export function App() {
     scheduleSync();
   };
 
-  /** Two-way settings sync with the settings file in Drive. Safe to call at any time. */
+  /** Two-way settings sync with the Drive app-data folder. Safe to call at any time. */
   async function syncNow() {
     if (IS_DEMO) return setSync({ state: 'off', reason: 'Sync is off in the demo.' });
     if (!getToken()) return setSync({ state: 'off', reason: 'Sign in to sync settings between devices.' });

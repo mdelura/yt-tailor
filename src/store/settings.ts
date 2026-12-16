@@ -1,8 +1,6 @@
 import type { Rule, Settings, WatchLater } from '../types';
 
 const KEY = 'tailor.settings';
-/** Name of the synced copy in Google Drive. Differs from the export's, so a saved export is never mistaken for it. */
-export const SETTINGS_FILE = 'YTailor settings.json';
 export const DEFAULTS: Settings = { favourites: [], perChannel: 3, favouritesLayout: 'channels', playlistUsed: {}, rules: [], updatedAt: 0 };
 const PLAYLIST_USED_CAP = 100;
 
