@@ -8,8 +8,8 @@
 declare const google: any;
 
 const YOUTUBE_SCOPE = 'https://www.googleapis.com/auth/youtube';
-/** Hidden per-app folder in the user's Drive; used only to sync settings between devices. */
-const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+/** Only files this app created in the user's Drive: the one that syncs settings. */
+const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 /** Only to read the account's email, used as the login hint for the next sign-in. */
 const EMAIL_SCOPE = 'openid email';
 const SCOPE = `${YOUTUBE_SCOPE} ${DRIVE_SCOPE} ${EMAIL_SCOPE}`;
@@ -36,7 +36,7 @@ function stored(): StoredToken | null {
   }
 }
 
-/** True when the current token may use the Drive app-data folder (settings sync). */
+/** True when the current token may use the settings file in Drive (settings sync). */
 export function hasDriveScope(): boolean {
   return (stored()?.scope ?? '').split(' ').includes(DRIVE_SCOPE);
 }

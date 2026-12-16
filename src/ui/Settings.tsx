@@ -276,7 +276,7 @@ function Rules({ settings, channels, playlists, rulesBusy, onChange, onNeedPlayl
   return (
     <>
       <p class="note intro">
-        Rules run after every feed refresh while you are signed in. A new rule starts with videos from the last 24
+        Rules run after every feed refresh while you are signed in, and on a schedule if you set up the script (see README). A new rule starts with videos from the last 24
         hours, then picks up everything new since its last run.
       </p>
 

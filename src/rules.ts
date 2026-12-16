@@ -1,7 +1,9 @@
-// Playlist rules: run in the browser after a feed refresh (or on demand), using the feed already loaded.
+// Playlist rules: run in the browser after a feed refresh (or on demand) using the feed already
+// loaded, and on a schedule by the Apps Script in src/script.
 import type { Rule, Video } from './types';
 
-const HANDLED_CAP = 500;
+/** Handled videos remembered per rule. */
+export const HANDLED_CAP = 500;
 /** Safety cap per run: each add costs 50 quota units. */
 export const MAX_ADDS_PER_RUN = 20;
 /** A new rule looks back this far, so the first run picks up the last day. */
