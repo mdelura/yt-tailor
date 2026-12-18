@@ -248,6 +248,10 @@ select, .rule-form input {
 .note { color: var(--muted); font-size: 12px; margin: 10px 0 0; }
 .note.sync { display: flex; justify-content: space-between; gap: 12px; }
 .note.bad span { color: var(--accent-ink); }
+/* The Schedule tab reuses the rule form's look, without its divider. */
+.rule-form.schedule { margin-top: 0; padding-top: 0; border-top: 0; flex: 1; min-height: 0; grid-template-rows: auto; align-content: start; overflow-y: auto; }
+.rule-form.schedule .note { margin: 0; }
+.recent li { padding: 6px 0; }
 
 .toast {
   position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);

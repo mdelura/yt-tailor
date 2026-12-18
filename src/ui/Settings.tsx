@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { byRecentUse } from '../api/playlists';
+import { IS_DEMO } from '../demo';
 import { fmtAge } from '../format';
 import { INITIAL_LOOKBACK_MS, parsePrefixes } from '../rules';
-import { parseSettings } from '../store/settings';
-import type { SyncStatus } from '../app';
-import type { Channel, Playlist, Rule, Settings as SettingsT } from '../types';
+import { exportable, parseScriptLink, parseSettings } from '../store/settings';
+import type { ScheduleStatus, SyncStatus } from '../app';
+import type { Channel, Playlist, Rule, ScriptLink, Settings as SettingsT } from '../types';
+
+const SETUP_HELP = 'https://github.com/mdelura/yt-tailor#rules-on-a-schedule-optional';
 
 interface Props {
   settings: SettingsT;
@@ -14,7 +17,11 @@ interface Props {
   signedIn: boolean;
   rulesBusy: boolean;
   sync: SyncStatus;
+  schedule: ScheduleStatus;
   onSync: () => void;
+  onConnectScript: (link: ScriptLink) => void;
+  onCheckScript: () => void;
+  onDisconnectScript: () => void;
   onChange: (s: SettingsT) => void;
   onNeedPlaylists: () => void;
   onRunRules: () => void;
@@ -23,7 +30,7 @@ interface Props {
   onClose: () => void;
 }
 
-type Tab = 'favourites' | 'rules';
+type Tab = 'favourites' | 'rules' | 'schedule';
 
 export function Settings(props: Props) {
   const { settings, channels, signedIn, sync, onSync, onChange, onClearCache, onSignOut, onClose } = props;
@@ -31,7 +38,7 @@ export function Settings(props: Props) {
   const file = useRef<HTMLInputElement>(null);
 
   const exportJson = () => {
-    const blob = new Blob([JSON.stringify(settings, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify(exportable(settings), null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = 'ytailor-settings.json';
@@ -41,7 +48,8 @@ export function Settings(props: Props) {
 
   const importJson = async (e: Event) => {
     const f = (e.target as HTMLInputElement).files?.[0];
-    if (f) onChange(parseSettings(await f.text()));
+    // Exports carry no script secret, so the current connection is kept.
+    if (f) onChange({ ...parseSettings(await f.text()), script: settings.script });
   };
 
   return (
@@ -55,17 +63,18 @@ export function Settings(props: Props) {
             <button role="tab" aria-selected={tab === 'rules'} onClick={() => setTab('rules')}>
               Rules{settings.rules.length ? ` (${settings.rules.length})` : ''}
             </button>
+            <button role="tab" aria-selected={tab === 'schedule'} onClick={() => setTab('schedule')}>
+              Schedule
+            </button>
           </div>
           <button class="icon" aria-label="Close" onClick={onClose}>
             ✕
           </button>
         </header>
 
-        {tab === 'favourites' ? (
-          <Favourites {...props} />
-        ) : (
-          <Rules {...props} />
-        )}
+        {tab === 'favourites' && <Favourites {...props} />}
+        {tab === 'rules' && <Rules {...props} />}
+        {tab === 'schedule' && <Schedule {...props} />}
 
         <div class="actions">
           <button onClick={exportJson}>Export settings</button>
@@ -276,8 +285,8 @@ function Rules({ settings, channels, playlists, rulesBusy, onChange, onNeedPlayl
   return (
     <>
       <p class="note intro">
-        Rules run after every feed refresh while you are signed in. A new rule starts with videos from the last 24
-        hours, then picks up everything new since its last run.
+        Rules run after every feed refresh while you are signed in, and on a timer if you set up the Schedule tab. A
+        new rule starts with videos from the last 24 hours, then picks up everything new since its last run.
       </p>
 
       {settings.rules.length === 0 ? (
@@ -359,5 +368,129 @@ function Rules({ settings, channels, playlists, rulesBusy, onChange, onNeedPlayl
         </div>
       </form>
     </>
+  );
+}
+
+function Schedule({ settings, schedule, onConnectScript, onCheckScript, onDisconnectScript }: Props) {
+  const [url, setUrl] = useState('');
+  const [secret, setSecret] = useState('');
+  const link = settings.script;
+  const { busy, state, error, checkedAt } = schedule;
+
+  useEffect(() => {
+    // Fresh news each time the tab opens, unless it was just checked.
+    if (link && !busy && (!checkedAt || Date.now() - checkedAt > 60_000)) onCheckScript();
+  }, []);
+
+  if (IS_DEMO) return <p class="empty grow">Running rules on a schedule needs your own Apps Script; see the README.</p>;
+
+  if (!link) {
+    const parsed = parseScriptLink({ url, secret });
+    const connect = (e: Event) => {
+      e.preventDefault();
+      if (parsed) onConnectScript(parsed);
+    };
+    return (
+      <form class="rule-form schedule" onSubmit={connect}>
+        <p class="note intro">
+          Your own Google Apps Script can run the rules once or twice a day on Google's servers, with YTailor closed.
+          Set it up as the{' '}
+          <a href={SETUP_HELP} target="_blank" rel="noopener">
+            README
+          </a>{' '}
+          describes, then paste what its <code>setup</code> function printed.
+        </p>
+        <label>
+          Address
+          <input
+            type="url"
+            placeholder="https://script.google.com/macros/s/…/exec"
+            value={url}
+            onInput={(e) => setUrl((e.target as HTMLInputElement).value)}
+          />
+        </label>
+        <label>
+          Secret
+          <input
+            type="password"
+            autocomplete="off"
+            value={secret}
+            onInput={(e) => setSecret((e.target as HTMLInputElement).value)}
+          />
+        </label>
+        {url && secret && !parsed && (
+          <p class="note bad">
+            <span>The address should look like the example and the secret be the long code from setup.</span>
+          </p>
+        )}
+        {error && (
+          <p class="note bad">
+            <span>{error}</span>
+          </p>
+        )}
+        <div class="actions">
+          <button type="submit" class="primary" disabled={!parsed || busy}>
+            {busy ? 'Connecting…' : 'Connect'}
+          </button>
+        </div>
+      </form>
+    );
+  }
+
+  const last = state?.lastRun;
+  return (
+    <div class="rule-form schedule">
+      <p class="note intro">
+        Your Apps Script runs the rules on its timer. Rule changes made here reach it within a few seconds.
+      </p>
+      {error ? (
+        <p class="note bad">
+          <span>{error}</span>
+        </p>
+      ) : !state ? (
+        <p class="note">{busy ? 'Checking…' : ''}</p>
+      ) : !last ? (
+        <p class="note">
+          Connected. It has not run yet: in Apps Script, add a time-driven trigger for <code>runYTailorRules</code>.
+        </p>
+      ) : (
+        <p class={`note ${last.error ? 'bad' : ''}`}>
+          <span>
+            Last run {fmtAge(last.at)}:{' '}
+            {last.added ? `added ${last.added} video${last.added === 1 ? '' : 's'}` : 'nothing new to add'}
+            {last.remaining ? `, ${last.remaining} more next run` : ''}
+            {last.error ? `, then stopped: ${last.error}` : '.'}
+          </span>
+        </p>
+      )}
+      {state && state.recent.length > 0 && (
+        <>
+          <strong>Recently added</strong>
+          <ul class="rows recent">
+            {state.recent.map((v) => (
+              <li key={`${v.at}-${v.videoId}-${v.playlistTitle}`}>
+                <span class="row-title">
+                  <a href={`https://www.youtube.com/watch?v=${v.videoId}`} target="_blank" rel="noopener">
+                    {v.title}
+                  </a>
+                  <small>
+                    {v.playlistTitle} · {fmtAge(v.at)}
+                  </small>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <div class="actions">
+        <button onClick={onCheckScript} disabled={busy}>
+          {busy ? 'Checking…' : 'Check now'}
+        </button>
+        <button onClick={onDisconnectScript} disabled={busy}>
+          Disconnect
+        </button>
+      </div>
+      {checkedAt && !error && <p class="note">Checked {fmtAge(checkedAt)}.</p>}
+    </div>
   );
 }

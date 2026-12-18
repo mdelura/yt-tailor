@@ -33,6 +33,13 @@
       folder when sync is on. Cached video data is discarded after 30 days. Nothing is sent to any party other
       than Google, and there are no analytics or cookies from YTailor.
     </p>
+    <h2>Scheduled rules (optional)</h2>
+    <p>
+      If you set up your own Google Apps Script to run rules on a schedule, YTailor sends your rules to it, together
+      with a secret that script created. The script runs under your Google account, on Google's servers, and keeps
+      its copy of the rules and a list of videos it recently added in its own storage. It answers only requests that
+      carry the secret.
+    </p>
     <h2>Removing access and data</h2>
     <p>
       Use "Clear cached data" and "Sign out" in Settings, or clear this site's data in your browser. You can revoke

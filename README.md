@@ -50,13 +50,43 @@ Favourites and rules sync between devices automatically (see *Settings sync* bel
 
 ## Playlist rules
 
-**Settings → Rules** lets you say "new videos from this channel whose title starts with X go to the top (or bottom) of that playlist". Rules run in the browser after every feed refresh while you are signed in, or on demand with **Run rules now**; nothing runs while the page is closed.
+**Settings → Rules** lets you say "new videos from this channel whose title starts with X go to the top (or bottom) of that playlist". Rules run in the browser after every feed refresh while you are signed in, or on demand with **Run rules now**. To run them while the page is closed, see *Rules on a schedule* below.
 
 - A new rule starts with videos from the last 24 hours, then picks up everything new since its last run.
 - Catch-up is limited to what the feed holds: the latest 10 videos per channel, up to 30 days back.
 - A video is never added twice: each rule remembers what it handled and checks the playlist first.
 - Each add costs 50 quota units; one run adds at most 20 videos and leaves the rest for the next run.
 - Rules sync between devices together with favourites.
+
+## Rules on a schedule (optional)
+
+Your own [Google Apps Script](https://script.google.com) can run the rules once or twice a day on Google's servers, with YTailor closed and your devices off. The code is in `src/script/` and is uploaded with Google's `clasp` tool. YTailor sends the script your rules whenever you change them; the script sends back what it added.
+
+One-time setup, signed in with the account you use in YTailor:
+
+1. On <https://script.google.com>, open or create a project for it. Its existing code will be replaced. Leave it on its default Google Cloud project: linked to a project in *Testing*, its access may expire after 7 days.
+2. Turn on **Google Apps Script API** in your [Apps Script settings](https://script.google.com/home/usersettings), so `clasp` can upload.
+3. In this repo, run `npx clasp login` and allow access. This lets `clasp` on this computer manage your Apps Script projects; `npx clasp logout` removes that again.
+4. Create `.clasp.json` in the repo root with the project's ID (**Project Settings → IDs → Script ID**). The file is not committed.
+
+   ```json
+   { "scriptId": "<script ID>", "rootDir": "dist-script" }
+   ```
+
+5. Run `npm run deploy:script`. It builds the script, uploads it, publishes it as a web app and prints its address. The deployment ID is saved to `.clasp.json`, so later deploys keep the same address.
+6. Reload the Apps Script editor, choose `setup` in the toolbar and click **Run**. Grant access when asked: the script asks for YouTube only. The log shows the **Address** and a new **Secret**.
+7. In YTailor, **Settings → Schedule**: paste both and click **Connect**.
+8. In Apps Script, **Triggers** (clock icon) → **Add trigger**: `runYTailorRules`, *Head*, *Time-driven*, *Day timer*, and an hour (in the script's time zone, set by `timeZone` in `src/script/manifest.ts`). Set failure notifications to *Notify me immediately*. Add a second trigger for a second run a day.
+
+How it behaves:
+
+- Each request from YTailor carries the secret; without it the script does nothing. Even with it, a request can only change which rules run. The script adds only videos it finds itself on the channels the rules name, at most 20 per run.
+- The secret syncs between your devices with the other settings but is left out of **Export settings**. To replace it, run `setup` again, then **Disconnect** and **Connect** with the new one.
+- The script keeps its own copy of the rules. YTailor updates it a few seconds after any rule change, whenever it is open; no Google sign-in is needed for that. Videos either side added are merged, so nothing is added twice.
+- **Settings → Schedule** shows the last run, any error, and recent additions.
+- **Disconnect** clears the script's rules. Delete the trigger to stop the script altogether.
+- The script uses its own Cloud project's quota, separate from YTailor's: about 2 units per channel with an enabled rule, plus 1 per new match and 50 per add.
+- After a change to `src/script/`, run `npm run deploy:script` again. Triggers and the web app both pick up the new code.
 
 ## Settings sync
 
@@ -84,3 +114,7 @@ This app only uses the official API, links to youtube.com for playback, and keep
 - `npm run dev` – local dev server
 - `npm test` – unit tests
 - `npm run build` – type-check and build to `dist/`
+- `npm run build:script` – bundle the scheduled Apps Script to `dist-script/`
+- `npm run deploy:script` – build and upload it (see *Rules on a schedule*)
+
+Design decisions and why they were made: [docs/adr](docs/adr/README.md).

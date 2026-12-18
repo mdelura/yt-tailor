@@ -49,6 +49,13 @@ export interface WatchLater {
   title: string;
 }
 
+/** Where YTailor reaches your own Apps Script, which runs the rules on a schedule (src/script). */
+export interface ScriptLink {
+  /** The web app address, https://script.google.com/macros/s/…/exec */
+  url: string;
+  secret: string;
+}
+
 export type FavouritesLayout = 'channels' | 'date';
 
 export interface Settings {
@@ -63,6 +70,8 @@ export interface Settings {
   /** A second one-tap playlist, with its own buttons next to Watch Later's. Off until chosen. */
   secondary?: WatchLater;
   rules: Rule[];
+  /** Synced so every device keeps the script up to date; left out of exported files. */
+  script?: ScriptLink;
   /** When these settings were last changed (ms); decides which copy wins when syncing. 0 = never. */
   updatedAt: number;
 }

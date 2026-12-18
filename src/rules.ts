@@ -1,11 +1,23 @@
 // Playlist rules: run in the browser after a feed refresh (or on demand), using the feed already loaded.
 import type { Rule, Video } from './types';
 
-const HANDLED_CAP = 500;
+/** How many handled video ids each rule remembers. */
+export const HANDLED_CAP = 500;
 /** Safety cap per run: each add costs 50 quota units. */
 export const MAX_ADDS_PER_RUN = 20;
 /** A new rule looks back this far, so the first run picks up the last day. */
 export const INITIAL_LOOKBACK_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * `rule` with the videos `other` handled added to its own, and the later of the two run times.
+ * Used wherever two copies of a rule meet (devices syncing, the scheduled script), so a video
+ * one of them dealt with is never added again by the other.
+ */
+export function mergeBookkeeping(rule: Rule, other: Pick<Rule, 'handled' | 'lastRun'>): Rule {
+  const handled = [...new Set([...other.handled, ...rule.handled])].slice(-HANDLED_CAP);
+  const lastRun = Math.max(rule.lastRun ?? 0, other.lastRun ?? 0) || undefined;
+  return { ...rule, handled, lastRun };
+}
 
 export function parsePrefixes(text: string): string[] {
   return [...new Set(text.split(',').map((p) => p.trim()).filter(Boolean))];

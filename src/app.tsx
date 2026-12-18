@@ -9,7 +9,9 @@ import {
   removeFromPlaylist,
   type Where,
 } from './api/playlists';
-import { runRules, summarise } from './rules';
+import { mergeBookkeeping, runRules, summarise } from './rules';
+import { callScript } from './api/script';
+import type { ScriptState } from './schedule';
 import { syncSettings } from './sync';
 import { DAILY_QUOTA, getQuota } from './api/quota';
 import { describeDriveError, readRemote, writeRemote } from './api/drive';
@@ -18,7 +20,7 @@ import { demoChannels, demoPlaylists, demoVideos, IS_DEMO } from './demo';
 import { fmtAge } from './format';
 import { cacheClear, cacheGet, cacheSet } from './store/cache';
 import { loadSettings, saveSettings } from './store/settings';
-import type { Channel, Playlist, Settings as SettingsT, Video, WatchLater } from './types';
+import type { Channel, Playlist, ScriptLink, Settings as SettingsT, Video, WatchLater } from './types';
 
 /** Settings sync state shown in the Settings panel. */
 export type SyncStatus =
@@ -26,6 +28,14 @@ export type SyncStatus =
   | { state: 'syncing' }
   | { state: 'ok'; at: number }
   | { state: 'error'; message: string };
+
+/** The scheduled Apps Script, as last heard from. Shown in Settings → Schedule. */
+export interface ScheduleStatus {
+  busy: boolean;
+  checkedAt?: number;
+  state?: ScriptState;
+  error?: string;
+}
 import { Feed } from './ui/Feed';
 import { PlaylistLinks } from './ui/PlaylistLinks';
 import { PlaylistMenu } from './ui/PlaylistMenu';
@@ -40,6 +50,13 @@ const SUBS_KEY = 'subs-v2';
 const PLAYLISTS_TTL = 60 * 60_000;
 const SYNC_DEBOUNCE = 2000;
 const SYNC_ON_FOCUS_AFTER = 60_000;
+
+/**
+ * Changes the script needs to hear about: the link and the rules, minus their bookkeeping
+ * (which comes back from the script and would otherwise start another round).
+ */
+const scriptKey = (s: SettingsT): string =>
+  s.script && !IS_DEMO ? JSON.stringify([s.script, s.rules.map(({ handled: _h, lastRun: _l, ...r }) => r)]) : '';
 
 export function App() {
   const [settings, setSettings] = useState<SettingsT>(loadSettings);
@@ -63,6 +80,7 @@ export function App() {
     reason: IS_DEMO ? 'Sync is off in the demo.' : 'Sign in to sync settings between devices.',
   });
   const [quota, setQuota] = useState(getQuota);
+  const [schedule, setSchedule] = useState<ScheduleStatus>({ busy: false });
 
   // Latest values for async code that outlives a render.
   const live = useRef({
@@ -75,6 +93,10 @@ export function App() {
     syncAgain: false,
     syncTimer: 0,
     syncedAt: 0,
+    scriptBusy: false,
+    scriptAgain: false,
+    /** scriptKey() of what the script last accepted. */
+    scriptKey: '',
   });
   live.current.settings = settings;
   live.current.channels = channels;
@@ -226,6 +248,82 @@ export function App() {
       setQuota(getQuota());
     }
   }
+
+  /**
+   * Sends the rules to the scheduled script and takes back what it handled. With `link`, tries
+   * a new address and secret, which are kept only if the script accepts them.
+   */
+  async function talkToScript(link?: ScriptLink): Promise<void> {
+    const target = link ?? live.current.settings.script;
+    if (IS_DEMO || !target) return;
+    if (live.current.scriptBusy) {
+      if (!link) live.current.scriptAgain = true;
+      return;
+    }
+    live.current.scriptBusy = true;
+    setSchedule((s) => ({ ...s, busy: true }));
+    try {
+      const sent = { ...live.current.settings, script: target };
+      const answer = await callScript(target, sent.rules, sent.updatedAt);
+      const current = live.current.settings;
+      if (link) updateSettings({ ...current, script: link });
+      // Videos the script added count as handled here too, so a run in the browser skips them.
+      const theirs = new Map(answer.rules.map((r) => [r.id, r]));
+      let changed = false;
+      const rules = live.current.settings.rules.map((r) => {
+        const t = theirs.get(r.id);
+        const merged = t ? mergeBookkeeping(r, t) : r;
+        if (merged.handled.length !== r.handled.length || merged.lastRun !== r.lastRun) {
+          changed = true;
+          return merged;
+        }
+        return r;
+      });
+      if (changed) {
+        // Bookkeeping merges per rule when syncing, so this is not an edit (see markPlaylistUsed).
+        updateSettings({ ...live.current.settings, rules }, false);
+        scheduleSync();
+      }
+      live.current.scriptKey = scriptKey(sent);
+      setSchedule({ busy: false, checkedAt: Date.now(), state: answer.state });
+    } catch (e) {
+      setSchedule({ busy: false, error: e instanceof Error ? e.message : String(e) });
+    } finally {
+      live.current.scriptBusy = false;
+      if (live.current.scriptAgain) {
+        live.current.scriptAgain = false;
+        talkToScript();
+      }
+    }
+  }
+
+  /** Tells the script to stop (no rules), then forgets it. The trigger in Apps Script stays. */
+  async function disconnectScript() {
+    const link = live.current.settings.script;
+    if (!link) return;
+    let stopped = true;
+    try {
+      await callScript(link, [], Date.now());
+    } catch {
+      stopped = false;
+    }
+    updateSettings({ ...live.current.settings, script: undefined });
+    live.current.scriptKey = '';
+    setSchedule({ busy: false });
+    notify(
+      stopped
+        ? 'Disconnected. The script has no rules now; delete its trigger in Apps Script to stop it altogether.'
+        : 'Disconnected, but the script could not be told to stop: delete its trigger in Apps Script.',
+    );
+  }
+
+  // Keep the script's rules in step with these, including edits synced from another device.
+  const pendingScriptKey = scriptKey(settings);
+  useEffect(() => {
+    if (!pendingScriptKey || pendingScriptKey === live.current.scriptKey) return;
+    const timer = setTimeout(() => talkToScript(), SYNC_DEBOUNCE);
+    return () => clearTimeout(timer);
+  }, [pendingScriptKey]);
 
   async function refresh(force = false) {
     if (live.current.busy) return;
@@ -550,6 +648,10 @@ export function App() {
           playlists={playlists}
           rulesBusy={rulesBusy}
           sync={sync}
+          schedule={schedule}
+          onConnectScript={talkToScript}
+          onCheckScript={() => talkToScript()}
+          onDisconnectScript={disconnectScript}
           onSync={syncNow}
           onNeedPlaylists={() => loadPlaylists().catch(fail)}
           onRunRules={() => runRulesNow(true)}

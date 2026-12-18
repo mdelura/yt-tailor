@@ -2,3 +2,7 @@ node_modules
 dist
 .env
 .env.local
+dist-script
+# Your Apps Script project and deployment (see README: Rules on a schedule)
+.clasp.json
+.clasprc.json

@@ -1,4 +1,4 @@
-import type { Rule, Settings, WatchLater } from '../types';
+import type { Rule, ScriptLink, Settings, WatchLater } from '../types';
 
 const KEY = 'tailor.settings';
 export const DEFAULTS: Settings = { favourites: [], perChannel: 3, favouritesLayout: 'channels', playlistUsed: {}, rules: [], updatedAt: 0 };
@@ -51,6 +51,21 @@ function parseWatchLater(w: any): WatchLater | undefined {
   return { id: w.id, title: typeof w.title === 'string' ? w.title : w.id };
 }
 
+/** The address must be an Apps Script web app, so the secret is never sent anywhere else. */
+export function parseScriptLink(v: any): ScriptLink | undefined {
+  if (!v || typeof v !== 'object' || typeof v.url !== 'string' || typeof v.secret !== 'string') return undefined;
+  const url = v.url.trim();
+  const secret = v.secret.trim();
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url) || secret.length < 32) return undefined;
+  return { url, secret };
+}
+
+/** What "Export settings" saves: everything but the script's secret, so a shared file gives no access. */
+export function exportable(s: Settings): Omit<Settings, 'script'> {
+  const { script: _, ...rest } = s;
+  return rest;
+}
+
 /** Validates untrusted JSON (localStorage or an imported file) into Settings. */
 export function parseSettings(json: string | null): Settings {
   try {
@@ -66,6 +81,7 @@ export function parseSettings(json: string | null): Settings {
       watchLater: parseWatchLater(v.watchLater),
       secondary: parseWatchLater(v.secondary),
       rules: Array.isArray(v.rules) ? v.rules.map(parseRule).filter((r: Rule | null): r is Rule => r !== null) : [],
+      script: parseScriptLink(v.script),
       updatedAt: Number.isFinite(v.updatedAt) ? v.updatedAt : 0,
     };
   } catch {

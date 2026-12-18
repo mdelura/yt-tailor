@@ -1,10 +1,9 @@
 // Settings sync between devices. The newer copy wins as a whole; rule bookkeeping is unioned
 // so a video one device already handled is never added again by another, and playlist use
 // times are merged per playlist.
+import { mergeBookkeeping } from './rules';
 import { parseSettings, tidyPlaylistUsed } from './store/settings';
 import type { Rule, Settings } from './types';
-
-const HANDLED_CAP = 500;
 
 /** Same shape and key order for any Settings object, so copies can be compared as strings. */
 export const canonical = (s: Settings): string => JSON.stringify(parseSettings(JSON.stringify(s)));
@@ -15,9 +14,7 @@ export function mergeSettings(local: Settings, remote: Settings | null): Setting
   const other = new Map(loser.rules.map((r) => [r.id, r]));
   const rules: Rule[] = winner.rules.map((r) => {
     const o = other.get(r.id);
-    if (!o) return r;
-    const lastRun = Math.max(r.lastRun ?? 0, o.lastRun ?? 0) || undefined;
-    return { ...r, handled: [...new Set([...o.handled, ...r.handled])].slice(-HANDLED_CAP), lastRun };
+    return o ? mergeBookkeeping(r, o) : r;
   });
   // Playlist use times are kept per playlist, whichever copy saw the later use.
   const used = { ...loser.playlistUsed };
