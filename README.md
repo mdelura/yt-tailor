@@ -18,24 +18,34 @@ Open <http://localhost:5180/?demo> for sample data.
 
 ## One-time Google setup (about 15 minutes)
 
-1. Go to <https://console.cloud.google.com/> and create a project.
-2. **APIs & Services → Library**: enable **YouTube Data API v3** and **Google Drive API** (Drive is only used to sync your settings).
-3. **APIs & Services → OAuth consent screen** (Google Auth Platform): user type **External**, fill in the app name and your email. Under **Audience → Test users**, add your own Google account. Leave the app in *Testing*; no verification is needed for personal use.
-4. **Data access → Add scopes**: add `https://www.googleapis.com/auth/youtube` and `https://www.googleapis.com/auth/drive.appdata` (the app also asks for `openid` and `email`, which need no setup).
-5. **Clients → Create client**: type **Web application**. Under **Authorised JavaScript origins** add:
+Everything below lives in one Google Cloud project of your own. The Console works on one project at a time, chosen in the **project picker** at the top left; check it before each step. The links below open the right project if you replace `PROJECT_ID` with your project's ID (shown next to its name in the picker; it can differ from the name).
+
+1. **Create the project**: <https://console.cloud.google.com/projectcreate>. Any name, e.g. `ytailor`; location *No organization*. No billing is needed.
+2. **Enable two APIs**, each with **Enable**:
+   - YouTube Data API v3: `https://console.cloud.google.com/apis/library/youtube.googleapis.com?project=PROJECT_ID`
+   - Google Drive API, used only to sync your settings: `https://console.cloud.google.com/apis/library/drive.googleapis.com?project=PROJECT_ID`
+
+   Both then show under **APIs & Services → Enabled APIs & services**.
+3. **Google Auth Platform** (`https://console.cloud.google.com/auth/overview?project=PROJECT_ID`) → **Get started**: app name (e.g. `YTailor`), your email as support email, audience **External**, your email as contact. Then:
+   - **Audience**: leave the status on *Testing* (don't publish; no verification is needed for personal use). Under **Test users**, add the Google account you use YouTube with.
+   - **Data access → Add or remove scopes**: add `https://www.googleapis.com/auth/youtube` and `https://www.googleapis.com/auth/drive.appdata` (paste them under *Manually add scopes* if the list doesn't show them), then **Save**. The app also asks for `openid` and `email`, which need no setup.
+   - **Branding** (optional): app home page `https://<user>.github.io/yt-tailor/` and privacy policy `https://<user>.github.io/yt-tailor/privacy.html`.
+4. **Clients → Create client**: type **Web application**. Under **Authorised JavaScript origins** add (origin only, no path, no trailing slash):
    - `http://localhost:5180`
-   - your hosted origin, e.g. `https://<user>.github.io` (origin only, no path)
+   - your hosted origin, e.g. `https://<user>.github.io`
 
    Under **Authorised redirect URIs** add the full app addresses, with the trailing slash. They let an expired sign-in renew itself when you open the app, without a click:
    - `http://localhost:5180/`
    - your hosted app, e.g. `https://<user>.github.io/yt-tailor/`
-6. Copy the client ID into `.env`:
+
+   Changes can take a few minutes to apply; an `origin_mismatch` or `redirect_uri_mismatch` error right after saving usually just means waiting.
+5. Copy the client ID into `.env` (restart `npm run dev` afterwards; Vite reads it at start-up):
 
    ```
    VITE_GOOGLE_CLIENT_ID=1234567890-abc.apps.googleusercontent.com
    ```
 
-   The client ID is not a secret. There is no client secret in this app.
+   The client ID is not a secret. The client secret Google shows is not used; there is no API key either.
 
 The first sign-in shows a "Google hasn't verified this app" warning; choose *Continue*. That is expected for a personal, unverified app.
 
@@ -44,9 +54,26 @@ The first sign-in shows a "Google hasn't verified this app" warning; choose *Con
 1. Push this repo to GitHub (branch `main`).
 2. **Settings → Pages → Source**: *GitHub Actions*.
 3. **Settings → Secrets and variables → Actions → Variables**: add `GOOGLE_CLIENT_ID` with your client ID.
-4. The included workflow builds and deploys on every push. Add the Pages origin to the OAuth client (step 5 above).
+4. The included workflow builds and deploys on every push. Add the Pages origin and address to the OAuth client (step 4 above).
+
+The client ID is built into the page, so after changing the variable run the workflow again (**Actions → Deploy to GitHub Pages → Run workflow**).
 
 Favourites and rules sync between devices automatically (see *Settings sync* below).
+
+## Moving to another Google Cloud project
+
+To replace the Cloud project, e.g. a temporary one, with a new one:
+
+1. **Settings → Export settings** as a backup.
+2. Do the whole *One-time Google setup* in the new project.
+3. Put the new client ID in `.env` and in the `GOOGLE_CLIENT_ID` repository variable, then run the deploy workflow again.
+4. On each device: **Sign out**, reload, and sign in again with the Drive box ticked.
+
+Settings stay in the browser when you sign out. The Drive app-data folder belongs to the Cloud project, so the new project starts with an empty one, and the first sync fills it from the device you sign in on. When several devices sync, the most recently changed copy wins, as usual. If a device shows empty settings, use **Import settings** with the backup; the schedule connection is kept, as it is never part of an export.
+
+The scheduled Apps Script is not affected: it uses its own Cloud project. To check, open its **Project Settings → Google Cloud Platform (GCP) Project**; it should be the default project, not the one you are leaving.
+
+Once everything works, delete the OAuth client in the old project or shut the project down (**IAM & Admin → Settings → Shut down**). The new project also gets its own 10,000 units of daily quota.
 
 ## Playlist rules
 
@@ -90,11 +117,11 @@ How it behaves:
 
 ## Settings sync
 
-Favourites, rules, the per-channel count and the Favourites layout are saved to a hidden app-data folder in your Google Drive, so PC and phone share them. The app cannot see any of your other Drive files, and the file does not appear in your Drive.
+Favourites, rules, the per-channel count, the Favourites layout, the Watch Later and second playlists, and the schedule connection are saved to a hidden app-data folder in your Google Drive, so PC and phone share them. The app cannot see any of your other Drive files, and the file does not appear in your Drive.
 
 - Sync runs at start-up, after sign-in, a couple of seconds after any change, and when you return to an open tab. **Settings** shows the status and a *Sync now* link.
 - The most recently changed copy wins as a whole. Videos a rule already handled are merged from both sides, so nothing is added twice.
-- If you set the app up before sync existed: enable the Drive API and add the scope (steps 2 and 4 above), then sign out and sign in again and leave the Drive box ticked.
+- If you set the app up before sync existed: enable the Drive API and add the scope (steps 2 and 3 above), then sign out and sign in again and leave the Drive box ticked.
 - Unticking the Drive box at sign-in simply turns sync off; everything else keeps working, and export/import still exists.
 
 ## Limits worth knowing
@@ -102,7 +129,7 @@ Favourites, rules, the per-channel count and the Favourites layout are saved to 
 - **YouTube's own Watch Later cannot be used.** YouTube blocks it for all third-party apps. The clock icons therefore add to a normal playlist of your choice: it asks which one on first use, and **Settings → Favourites** changes it. The button you used stays highlighted; tapping the other one moves the video there (a move costs 100 quota units). A video already in that playlist is moved, never added twice. **Settings → Favourites → Second playlist** adds a second column of one-tap buttons (list icons), to the left of the clocks, which work the same way for another playlist.
 - **Quota:** 10,000 units a day. A full refresh costs about 2 units per subscribed channel; each playlist add costs 50. The footer shows today's estimate. The feed is cached and auto-refreshes at most every 30 minutes.
 - **Adding to the top** only works on playlists with manual ordering (the default).
-- **Sign-in lasts about an hour**: a browser-only app gets no refresh token from Google. When it runs out, a banner offers *Continue*, and adding a video or opening playlists renews it on the spot. The app remembers your account's email as a login hint, so the Google popup skips the account chooser and usually closes by itself. The cached feed stays visible meanwhile.
+- **Sign-in lasts about an hour**: a browser-only app gets no refresh token from Google. When you open the app after that, it renews the sign-in by a quick redirect to Google, without a click. If that fails, a banner offers *Continue*, and adding a video or opening playlists renews it on the spot. The app remembers your Google account ID as a login hint, so the Google popup skips the account chooser and usually closes by itself. The cached feed stays visible meanwhile.
 - **Shorts filtering** relies on YouTube's per-channel `UULF…` (videos) and `UULV…` (live) playlists. They work reliably but are not officially documented.
 
 ## Terms
