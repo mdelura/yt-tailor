@@ -258,7 +258,7 @@ export function setup(): void {
   }
   console.log(
     [
-      'Paste these into YTailor: Settings → Rules → Run on a schedule.',
+      'Paste these into YTailor: Settings → Schedule.',
       url.endsWith('/exec')
         ? `Address: ${url}`
         : 'Address: the web app URL that `npm run deploy:script` printed (or Deploy → Manage deployments here).',
